@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f766e" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="RutaGo" />
   <title>RutaGo — Rutas de entrega</title>
   <meta name="description" content="Una herramienta de trabajo proporcionada por @katerine.belalcazar" />
@@ -1025,7 +1025,7 @@
       <div class="card">
         <div class="version-row">
           <div>
-            <strong style="font-size:14px;">RutaGo v4.0</strong>
+            <strong style="font-size:14px;">RutaGo v4.0.3</strong>
             <div class="help-text" style="margin-top:2px;">Una herramienta de trabajo proporcionada por <b>@katerine.belalcazar</b></div>
             <button type="button" class="auth-link" style="text-align:left;" data-open-terms>Condiciones y aviso de privacidad</button>
           </div>
@@ -2414,9 +2414,15 @@
           setSyncStatus('online', `Actualizado ${formatClock(Date.now())}`);
         } else if (!lastKnownSyncRev && cfgData) {
           await pullAllFromServerRest(cfgData);
+          refreshGlobalSyncBadge();
+        } else if (document.getElementById('sync-badge').classList.contains('offline')) {
+          refreshGlobalSyncBadge();
         }
       } catch (e) {
-        // Silencioso en polling de respaldo
+        // Sin aviso en pantalla; el motivo queda visible en Ajustes si ya se mostraba sin conexión
+        if (document.getElementById('sync-badge').classList.contains('offline')) {
+          setSyncStatus('offline', `${describeSyncError(e)} [${syncErrorCode(e)}]`);
+        }
       }
     }
 
@@ -2447,6 +2453,25 @@
       return await sendOrQueueWrites(writes, successToast);
     }
 
+    function describeSyncError(err) {
+      if (err?.status === 403) return 'El servidor rechazó el acceso por permisos (403).';
+      if (err?.status) return `El servidor respondió con un error (${err.status}). Intenta en unos minutos.`;
+      if (/sesión/i.test(err?.message || '')) return 'Tu sesión no respondió. Cierra la app por completo y vuelve a abrirla.';
+      if (err?.name === 'AbortError') return 'El servidor tardó demasiado. Tu trabajo está guardado en este teléfono.';
+      return 'No se pudo conectar. Tu trabajo está guardado en este teléfono.';
+    }
+    // Detalle corto para Ajustes: permite saber si falló la red, la sesión u otra cosa
+    function syncErrorCode(err) {
+      return String(err?.status ? `HTTP ${err.status}` : (err?.code || `${err?.name || 'Error'}: ${err?.message || ''}`)).slice(0, 90);
+    }
+    let retryTimers = [];
+    function scheduleSyncRetries() {
+      retryTimers.forEach(clearTimeout);
+      retryTimers = [2000, 6000, 12000].map((ms) => setTimeout(() => {
+        if (document.getElementById('sync-badge').classList.contains('offline')) checkServerRevision();
+      }, ms));
+    }
+
     async function forceCloudSync(showFeedback = true) {
       if (!currentUser || forceSyncBusy) return;
       if (!navigator.onLine) {
@@ -2456,6 +2481,8 @@
       }
 
       forceSyncBusy = true;
+      let syncProblem = '';
+      let syncDetail = '';
       lastWakeSyncMs = Date.now();
       setSyncStatus('syncing', 'Descargando versión directa del servidor...');
       const syncBtn = document.getElementById('btn-force-sync');
@@ -2464,7 +2491,14 @@
       try {
         enableNetwork(db).catch(() => {});
         const flushed = await flushOutboxIfNeeded();
-        await pullAllFromServerRest();
+        try {
+          await pullAllFromServerRest();
+        } catch (firstErr) {
+          // En iPhone la primera conexión tras reabrir la app puede fallar: intentar una vez más
+          if (firstErr?.status) throw firstErr;
+          await new Promise((resolve) => setTimeout(resolve, 800));
+          await pullAllFromServerRest();
+        }
 
         if (!(window.google && google.maps)) {
           loadGoogleMaps();
@@ -2483,10 +2517,14 @@
         }
       } catch (err) {
         console.error('Force REST sync error:', err);
-        refreshGlobalSyncBadge();
-        if (showFeedback) toast('⚠️ No se pudo conectar con el servidor (revisa tu señal).');
+        syncProblem = describeSyncError(err);
+        needsPostFlushPull = true; // no volver a "Nube" hasta completar una descarga de verdad
+        syncDetail = `${syncProblem} [${syncErrorCode(err)}]`;
+        scheduleSyncRetries();
+        if (showFeedback) toast(`⚠️ ${syncProblem}`);
       } finally {
         forceSyncBusy = false;
+        if (syncProblem) setSyncStatus('offline', syncDetail);
         if (syncBtn) syncBtn.disabled = false;
       }
     }
@@ -6070,7 +6108,7 @@
         if (navigator.onLine) sales = await restListCollection(`/cuentas/${currentUser.uid}/sales`);
       } catch (e) { toast('⚠️ Sin conexión estable: se incluyen solo los cobros de este teléfono.'); }
       const payload = {
-        app: 'RutaGo', version: '4.0', exportedAt: new Date().toISOString(),
+        app: 'RutaGo', version: '4.0.3', exportedAt: new Date().toISOString(),
         home: state.settings.home, clients: state.clients, sales
       };
       const name = `rutago-respaldo-${new Date().toISOString().slice(0, 10)}.json`;

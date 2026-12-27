@@ -1,4 +1,4 @@
-const APP_VERSION = '4.0';
+const APP_VERSION = '4.0.3';
 const CACHE_NAME = `rutago-kbz-${APP_VERSION}`;
 const CORE_HTML = '/';
 const CORE_ROOT = '/';
