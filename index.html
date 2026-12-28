@@ -7,8 +7,8 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="RutaGo" />
-  <title>RutaGo — Rutas de entrega</title>
+  <meta name="apple-mobile-web-app-title" content="RutaGo KBZ" />
+  <title>RutaGo KBZ — Rutas de entrega</title>
   <meta name="description" content="Una herramienta de trabajo proporcionada por @katerine.belalcazar" />
   <meta name="robots" content="noindex" />
   <link rel="manifest" href="manifest.json" />
@@ -1025,7 +1025,7 @@
       <div class="card">
         <div class="version-row">
           <div>
-            <strong style="font-size:14px;">RutaGo v4.0.3</strong>
+            <strong style="font-size:14px;">RutaGo KBZ v4.0.4</strong>
             <div class="help-text" style="margin-top:2px;">Una herramienta de trabajo proporcionada por <b>@katerine.belalcazar</b></div>
             <button type="button" class="auth-link" style="text-align:left;" data-open-terms>Condiciones y aviso de privacidad</button>
           </div>
@@ -6108,7 +6108,7 @@
         if (navigator.onLine) sales = await restListCollection(`/cuentas/${currentUser.uid}/sales`);
       } catch (e) { toast('⚠️ Sin conexión estable: se incluyen solo los cobros de este teléfono.'); }
       const payload = {
-        app: 'RutaGo', version: '4.0.3', exportedAt: new Date().toISOString(),
+        app: 'RutaGo', version: '4.0.4', exportedAt: new Date().toISOString(),
         home: state.settings.home, clients: state.clients, sales
       };
       const name = `rutago-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
